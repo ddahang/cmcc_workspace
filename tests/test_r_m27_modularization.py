@@ -183,6 +183,7 @@ EXPECTED_URL_RULES = (
     ('/api/sunday-drama/settings', 'sunday_drama.settings', ('POST',)),
     ('/api/sunday-drama/status', 'sunday_drama.status', ('GET',)),
     ('/api/updates', 'updates_status', ('GET',)),
+    ('/api/updates/apply', 'updates_apply', ('POST',)),
     ('/api/updates/check', 'updates_check', ('POST',)),
     ('/api/usage/query', 'usage_query', ('GET',)),
     ('/bills', 'bills_page', ('GET',)),
@@ -329,7 +330,7 @@ class RM27BackendModularizationTests(unittest.TestCase):
                 for rule in app.url_map.iter_rules()
             )
         )
-        self.assertEqual(len(actual_rules), 177)
+        self.assertEqual(len(actual_rules), 178)
         self.assertEqual(actual_rules, EXPECTED_URL_RULES)
 
         actual_extensions = tuple(sorted(app.extensions.keys()))

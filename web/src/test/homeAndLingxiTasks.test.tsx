@@ -200,7 +200,7 @@ describe('P1 HomePage and LingxiTasksPage workflows', () => {
           retry_after: 0,
           release: null,
           recommended: null,
-          releases_url: 'https://github.com/x-dr/cmcc_workspace/releases',
+          releases_url: 'https://github.com/ddahang/cmcc_workspace/releases',
         });
       }
       return jsonResponse({});
@@ -277,7 +277,7 @@ describe('P1 HomePage and LingxiTasksPage workflows', () => {
           retry_after: 0,
           release: null,
           recommended: null,
-          releases_url: 'https://github.com/x-dr/cmcc_workspace/releases',
+          releases_url: 'https://github.com/ddahang/cmcc_workspace/releases',
         });
       }
       return jsonResponse({});

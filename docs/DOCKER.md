@@ -1,6 +1,6 @@
 # Docker 部署
 
-使用 [docker-compose.yaml](../docker-compose.yaml) 直接拉取 GitHub Actions 发布到 GHCR 的镜像 `ghcr.io/x-dr/cmcc_workspace:latest`。部署服务器不需要源码、Dockerfile、Python 或 Node.js，也不进行本地构建。
+使用 [docker-compose.yaml](../docker-compose.yaml) 直接拉取 GitHub Actions 发布到 GHCR 的镜像 `ghcr.io/ddahang/cmcc_workspace:latest`。部署服务器不需要源码、Dockerfile、Python 或 Node.js，也不进行本地构建。
 
 镜像同一进程运行网页服务、凭据维护和各模块定时任务，包含 Python 3.13、Node.js 24、Canvas 依赖及固定协议资源，不安装浏览器。业务限制和人工验证要求沿用现有实现。
 
@@ -46,7 +46,7 @@ docker compose -f docker-compose.yaml logs --tail=100 lingxi
 ```dotenv
 LINGXI_BIND_ADDRESS=0.0.0.0
 LINGXI_PORT=5500
-LINGXI_IMAGE=ghcr.io/x-dr/cmcc_workspace:latest
+LINGXI_IMAGE=ghcr.io/ddahang/cmcc_workspace:latest
 ```
 
 保存后执行：
@@ -124,7 +124,7 @@ sudo chmod 600 ./docker-data/credentials.key
 
 部署者只需拉取已经发布的镜像。维护者需要发布新镜像时，在仓库 **Actions → Docker image → Run workflow** 手动执行现有工作流；普通提交不触发镜像发布，也不创建 Release 或打包桌面／安卓客户端。
 
-工作流固定推送到 `ghcr.io/x-dr/cmcc_workspace`，使用 `GITHUB_TOKEN` 和 `packages: write`，运行仓库须具有该包的写入权限。填写标签，默认 `latest`，同时生成 `sha-<完整提交号>` 标签。首次发布后需要匿名拉取时，将 GitHub Package 可见性设为 Public。
+工作流固定推送到 `ghcr.io/ddahang/cmcc_workspace`，使用 `GITHUB_TOKEN` 和 `packages: write`，运行仓库须具有该包的写入权限。填写标签，默认 `latest`，同时生成 `sha-<完整提交号>` 标签。首次发布后需要匿名拉取时，将 GitHub Package 可见性设为 Public。
 
 发布前工作流在 amd64 上使用临时数据卷和禁用外网的容器验证非 root 启动、页面、访问保护、Node Canvas，以及重建后的密钥、合成凭据和任务保留；通过后再构建并推送双架构镜像。arm64 仅构建，未在此工作流进行真实设备业务验收。配置校验通过不代表远端标签已发布，实际部署须以拉取成功及健康检查结果为准。
 

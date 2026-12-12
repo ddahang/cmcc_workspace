@@ -19,7 +19,8 @@ def release(version='1.4.0'):
     return {'tag_name': 'v'+version, 'name': '版本 '+version, 'body': '修复与改进',
             'published_at': '2026-11-01T08:00:00Z', 'draft': False, 'prerelease': False,
             'assets': [{'name': f'LingxiWorkspace-{version}-{suffix}', 'size': 100, 'browser_download_url': 'https://evil.test/fake'}
-                       for suffix in ('Windows-x64.exe', 'Windows-x64.zip', 'Android-arm64.apk')]}
+                       for suffix in ('Windows-x64.exe', 'Windows-x64.zip', 'Android-arm64.apk')]
+                      + [{'name': 'SHA256SUMS.txt', 'size': 200, 'browser_download_url': 'https://evil.test/checksum'}]}
 
 
 def wait(checker):
@@ -48,6 +49,14 @@ class UpdateCheckerTests(unittest.TestCase):
             self.assertTrue(status['recommended']['url'].startswith(REPOSITORY+'/'))
             self.assertNotIn('evil.test', str(status))
             self.assertEqual(status['release']['notes'], '修复与改进')
+
+    def test_windows_frozen_client_can_auto_update_only_with_checksums(self):
+        with patch('workspace.update_checker.FROZEN', True):
+            checker = self.checker(release('1.10.0'), platform='windows')
+            checker.request_check()
+            status = wait(checker)
+        self.assertTrue(status['can_auto_update'])
+        self.assertTrue(status['release']['checksum_url'].endswith('/SHA256SUMS.txt'))
 
     def test_same_and_older_versions_never_prompt_to_update(self):
         for version in ('1.3.0', '1.2.9'):
@@ -98,6 +107,7 @@ class UpdateCheckerTests(unittest.TestCase):
             restarted.request_check()
             self.assertEqual(wait(restarted)['release'], original)
             self.fetch.assert_called_with('test-etag')
+            storage.close()
 
     def test_repository_change_discards_old_release_and_etag_before_checking(self):
         for repository in (None, 'https://github.com/previous/project'):
@@ -126,6 +136,7 @@ class UpdateCheckerTests(unittest.TestCase):
                 restarted.request_check()
                 self.assertTrue(wait(restarted)['available'])
                 self.fetch.assert_called_once_with('')
+                storage.close()
 
     def test_manual_check_has_a_shared_cooldown_and_failure_preserves_last_known_release(self):
         checker = self.checker()
@@ -164,7 +175,7 @@ class UpdateCheckerTests(unittest.TestCase):
         with patch('workspace.update_checker.urlopen', side_effect=HTTPError('url', 304, 'same', {}, None)) as opener:
             self.assertEqual(fetch_release('known-etag'), (False, 'known-etag'))
         request = opener.call_args.args[0]
-        self.assertEqual(request.full_url, 'https://api.github.com/repos/x-dr/cmcc_workspace/releases/latest')
+        self.assertEqual(request.full_url, 'https://api.github.com/repos/ddahang/cmcc_workspace/releases/latest')
         self.assertEqual(request.get_header('If-none-match'), 'known-etag')
         self.assertIsNone(request.get_header('Authorization'))
         self.assertIsNone(request.get_header('Cookie'))
@@ -172,9 +183,9 @@ class UpdateCheckerTests(unittest.TestCase):
 
     def test_android_finds_a_newer_apk_release_without_the_latest_marker(self):
         android = release('1.9.3')
-        android['assets'] = [android['assets'][-1]]
+        android['assets'] = [asset for asset in android['assets'] if asset['name'].endswith('.apk')]
         windows_only = release('1.10.0')
-        windows_only['assets'].pop()
+        windows_only['assets'] = [asset for asset in windows_only['assets'] if not asset['name'].endswith('.apk')]
         unpublished = {**release('1.11.0'), 'draft': True}
         preview = {**release('1.10.1'), 'prerelease': True}
         response = BytesIO(json.dumps([windows_only, release('1.9.2'), preview, android, unpublished]).encode())
@@ -212,9 +223,10 @@ class UpdateApiTests(unittest.TestCase):
         for _ in range(3):
             self.assertEqual(client.get('/api/updates').status_code, 200)
         checker.fetcher.assert_not_called()
-        for path in ('/api/updates', '/api/updates/check'):
+        for path in ('/api/updates', '/api/updates/check', '/api/updates/apply'):
             response = client.get(path, base_url='http://public.example:5500', environ_overrides={'REMOTE_ADDR':'2001:db8::2'})
             self.assertEqual(response.status_code, 401)
+        self.assertEqual(client.post('/api/updates/apply', json={}).status_code, 400)
         response = client.post('/api/updates/check', json={})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(wait(checker)['available'])

@@ -1,7 +1,7 @@
 import { CloudDownloadOutlined, ReloadOutlined, TagOutlined } from '@ant-design/icons';
 import { Alert, Badge, Button, Flex, Modal, Space, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchUpdates } from '../api/shell';
+import { applyUpdate, fetchUpdates } from '../api/shell';
 import type { UpdateStatus } from '../api/types';
 import { safeStorageGet, safeStorageSet } from '../core/storage';
 
@@ -40,6 +40,8 @@ export function UpdateNotifier() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [errorText, setErrorText] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [dismissedVersion, setDismissedVersion] = useState(
     () => safeStorageGet('local', DISMISS_KEY) ?? '',
@@ -139,6 +141,17 @@ export function UpdateNotifier() {
     }
   };
 
+  const installUpdate = async () => {
+    setApplying(true);
+    setApplyError('');
+    try {
+      await applyUpdate();
+    } catch (error) {
+      setApplyError(error instanceof Error ? error.message : '自动更新失败。');
+      setApplying(false);
+    }
+  };
+
   const release = status?.release ?? null;
   const showBanner = Boolean(
     status?.available && release && dismissedVersion !== release.version && !modalOpen,
@@ -223,7 +236,7 @@ export function UpdateNotifier() {
             </Button>
             <Space>
               <Button
-                href={release?.url || status?.releases_url || 'https://github.com/x-dr/cmcc_workspace/releases'}
+                href={release?.url || status?.releases_url || 'https://github.com/ddahang/cmcc_workspace/releases'}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -247,13 +260,26 @@ export function UpdateNotifier() {
             showIcon
             title={`${summaryText}${checkedText}`}
           />
+          {applyError && <Alert type="error" showIcon title={applyError} />}
           {status?.available && (
             <>
               <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                {PLATFORM_GUIDE[status.platform] ?? PLATFORM_GUIDE.source}
+                {status.platform === 'windows' && status.can_auto_update
+                  ? '点击“下载并安装更新”后会自动下载、校验并重启客户端；账号和任务会保留。'
+                  : PLATFORM_GUIDE[status.platform] ?? PLATFORM_GUIDE.source}
               </Paragraph>
               <Flex wrap gap={8}>
-                {status.recommended && (
+                {status.recommended && status.can_auto_update && (
+                  <Button
+                    type="primary"
+                    icon={<CloudDownloadOutlined />}
+                    loading={applying}
+                    onClick={() => void installUpdate()}
+                  >
+                    下载并安装更新
+                  </Button>
+                )}
+                {status.recommended && !status.can_auto_update && (
                   <Button
                     type="primary"
                     icon={<CloudDownloadOutlined />}

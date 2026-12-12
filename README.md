@@ -4,11 +4,11 @@
 
 ## 下载和启动
 
-从 [GitHub Releases](https://github.com/x-dr/cmcc_workspace/releases/latest) 下载与你的设备匹配的客户端。发布页提供版本说明和 `SHA256SUMS.txt` 校验文件。
+从 [GitHub Releases](https://github.com/ddahang/cmcc_workspace/releases/latest) 下载与你的设备匹配的客户端。发布页提供版本说明和 `SHA256SUMS.txt` 校验文件。
 
 支持 Linux 源码运行：安装 Python 3.12+，执行 `python3 -m venv .venv`、`.venv/bin/python -m pip install -r requirements.txt`，再运行 `./start.sh`。无需桌面环境，账号和任务使用 Linux 本地密钥加密保存。安装、监听、数据备份和 systemd 示例见 [Linux 运行说明](docs/LINUX.md)。
 
-支持 Docker／Compose 部署：使用 [docker-compose.yaml](docker-compose.yaml) 直接拉取 GitHub Actions 构建的 `ghcr.io/x-dr/cmcc_workspace:latest`，无需本地构建。账号、加密密钥和任务统一持久化到 `/data`；部署、升级和迁移步骤见 [Docker 部署说明](docs/DOCKER.md)。
+支持 Docker／Compose 部署：使用 [docker-compose.yaml](docker-compose.yaml) 直接拉取 GitHub Actions 构建的 `ghcr.io/ddahang/cmcc_workspace:latest`，无需本地构建。账号、加密密钥和任务统一持久化到 `/data`；部署、升级和迁移步骤见 [Docker 部署说明](docs/DOCKER.md)。
 
 | 方式 | 系统要求 | 启动方法 |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ python -X utf8 app.py
 - App 主会话可使用已有续期凭据在后台维护。活动和卡券的有效会话按各自的认证规则继续使用。官方明确要求短信验证时，由你在对应页面完成验证。
 - 已建立的兑换和支付流程绑定对应会话。出现认证拒绝或结果不明确时按页面提示处理，避免再次提交同一笔操作。短信验证码不会保存在账号数据库中。
 
-程序启动后会检查 GitHub 正式版本，之后约每 6 小时检查一次。也可在「平台管理 → 版本更新」手动检查并查看说明。Windows 更新前从托盘退出旧客户端，Android 下载新版后使用同签名 APK 覆盖安装。更新源码时保留数据目录。
+程序启动后会检查 GitHub 正式版本，之后约每 6 小时检查一次。也可在「平台管理 → 版本更新」手动检查并查看说明。Windows 客户端发现新版后可直接点击「下载并安装更新」，程序会下载安装包、校验 SHA256、退出旧进程并替换重启；账号和任务保留。Android 下载新版后使用同签名 APK 覆盖安装。更新源码时保留数据目录。
 
 「平台管理」还可以关闭单个功能或调整导航顺序。关闭功能会暂停其业务入口和后续自动任务，已有配置和记录可在重新开启后继续使用。
 
@@ -153,6 +153,7 @@ Android 独立版的本地服务仅供手机应用使用。Windows 和 Android �
 内置业务的 Python 实现在 `features/` 下按工作台菜单分目录。周三充值日使用独立应用目录 `recharge/`，可安装的活动包位于 `activities/`。业务协议说明见 `docs/protocols/`。
 
 - Windows x64 使用 Python 3.12。安装 `requirements-desktop.txt` 后运行 `python build_tools/build_windows.py`，产物位于 `release/`。
+- 推送 `v*` Tag 或手动运行 `Windows EXE Release` 工作流，会在 Windows Runner 上自动构建 EXE/ZIP、生成 `SHA256SUMS.txt` 并发布到本仓库 Releases。
 - Android 构建需要配置 JDK、Android SDK 和 Gradle，具体步骤见 [ANDROID.md](docs/ANDROID.md)。
 
 | 主题 | 文档 |

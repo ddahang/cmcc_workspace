@@ -60,6 +60,7 @@ export interface ReleaseInfo {
   published_at: string | null;
   url: string;
   assets: ReleaseAsset[];
+  checksum_url: string | null;
   source_url: string;
 }
 
@@ -75,6 +76,7 @@ export interface UpdateStatus {
   release: ReleaseInfo | null;
   recommended: { platform: string; name: string; url: string } | null;
   releases_url: string;
+  can_auto_update: boolean;
 }
 
 export interface NetworkStatus extends NetworkSidebarSnapshot {

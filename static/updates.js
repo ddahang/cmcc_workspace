@@ -17,7 +17,7 @@
   const close=button('',()=>dialog.close(),'update-icon-close');close.innerHTML=closeIcon;close.setAttribute('aria-label','关闭版本信息');heading.append(title,close);
   const versions=create('p','update-versions'),message=create('p','update-message'),guide=create('p','update-guide'),links=create('div','update-downloads');
   const notes=create('div','update-notes'),actions=create('div','update-actions'),check=button('检查更新',()=>load(true));
-  const releaseLink=create('a','update-secondary','GitHub 发布页');releaseLink.href='https://github.com/x-dr/cmcc_workspace/releases';releaseLink.target='_blank';releaseLink.rel='noopener noreferrer';
+  const releaseLink=create('a','update-secondary','GitHub 发布页');releaseLink.href='https://github.com/ddahang/cmcc_workspace/releases';releaseLink.target='_blank';releaseLink.rel='noopener noreferrer';
   actions.append(check,releaseLink);dialog.append(heading,versions,message,guide,links,notes,actions);document.body.append(dialog);
   const panel=document.getElementById('updates-settings');
   let panelVersions,panelMessage,panelLinks,panelCheck;
@@ -27,6 +27,13 @@
     body.append(panelVersions,panelMessage,panelLinks);panel.append(head,body);
   }
   function downloadLink(asset,primary=false){const link=create('a',primary?'update-primary':'update-asset',primary?'下载更新 · '+({windows:'Windows EXE',android:'Android APK',source:'源代码 ZIP'}[asset.platform]||asset.name):asset.name);link.href=asset.url;link.target=state.platform==='android'?'_self':'_blank';link.rel='noopener noreferrer';return link;}
+  async function autoUpdate(){
+    const action=button('正在下载并校验…',()=>{},'update-primary');action.disabled=true;links.replaceChildren(action);
+    try{
+      const response=await fetch('/api/updates/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const result=await response.json();if(!response.ok)throw new Error(result.error||'自动更新失败');action.textContent='更新完成，客户端即将重启…';
+    }catch(error){action.disabled=false;action.textContent='重试自动更新';action.addEventListener('click',autoUpdate);message.textContent=error.message;message.classList.toggle('error',true);}
+  }
   function updateButtons(){
     clearTimeout(countdownTimer);const remaining=Math.max(0,Math.ceil((retryDeadline-Date.now())/1000));
     for(const node of [check,panelCheck].filter(Boolean)){node.disabled=loading||Boolean(state?.checking)||remaining>0;node.textContent=state?.checking?'正在检查…':remaining?`检查更新（${remaining} 秒）`:'检查更新';}
@@ -40,9 +47,9 @@
     const checked=state.checked_at?' · 上次检查 '+new Date(state.checked_at*1000).toLocaleString('zh-CN',{hour12:false}):'';
     const text=state.checking?'正在检查 GitHub 正式发布…':state.error||(state.available?'发现新版本 v'+release.version:release?'已是最新正式版本':state.checked_at?'暂未发布正式版本':'等待自动检查');
     versions.textContent=summary;message.textContent=text+checked;message.classList.toggle('error',Boolean(state.error));
-    guide.textContent={windows:'下载新版后，先从托盘退出旧客户端，再运行新版。账号和任务会保留。',android:'下载新版 APK 后覆盖安装，无需卸载，保留本机账号和任务。',source:'当前运行源码服务。下载新版源码后更新程序文件，保留本地数据目录。'}[state.platform];
+    guide.textContent=state.platform==='windows'&&state.can_auto_update?'点击后会自动下载、校验并重启客户端；账号和任务会保留。':{windows:'下载新版后，先从托盘退出旧客户端，再运行新版。账号和任务会保留。',android:'下载新版 APK 后覆盖安装，无需卸载，保留本机账号和任务。',source:'当前运行源码服务。下载新版源码后更新程序文件，保留本地数据目录。'}[state.platform];
     links.replaceChildren();
-    if(state.available){if(state.recommended)links.append(downloadLink(state.recommended,true));for(const asset of release.assets)if(asset.url!==state.recommended?.url)links.append(downloadLink(asset));}
+    if(state.available){if(state.recommended&&state.can_auto_update)links.append(button('下载并安装更新',autoUpdate,'update-primary'));else if(state.recommended)links.append(downloadLink(state.recommended,true));for(const asset of release.assets)if(asset.url!==state.recommended?.url)links.append(downloadLink(asset));}
     guide.hidden=!state.available;notes.textContent=release?.notes||'';notes.hidden=!notes.textContent;
     releaseLink.href=release?.url||state.releases_url;
     if(panel){panelVersions.textContent=summary;panelMessage.textContent=text+checked;panelMessage.classList.toggle('error',Boolean(state.error));panelLinks.replaceChildren();if(state.available&&state.recommended)panelLinks.append(downloadLink(state.recommended,true));}

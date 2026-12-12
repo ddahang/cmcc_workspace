@@ -28,6 +28,13 @@ export function fetchUpdates(force = false, signal?: AbortSignal): Promise<Updat
   });
 }
 
+export function applyUpdate(): Promise<{ ok: boolean; message: string }> {
+  return apiRequest<{ ok: boolean; message: string }>('/api/updates/apply', {
+    method: 'POST',
+    body: {},
+  });
+}
+
 export function postAccessLogout(): Promise<{ message: string }> {
   return apiRequest<{ message: string }>('/api/access/logout', { method: 'POST', body: {} });
 }

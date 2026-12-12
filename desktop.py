@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sys
 import threading
 from urllib.request import Request, urlopen
 
@@ -150,7 +151,16 @@ def main():
     interface.add_argument('--headless',action='store_true',help='Run the local service without the tray (verification).')
     interface.add_argument('--open',dest='open_browser',action='store_true',help='Open the workbench in the default browser.')
     parser.add_argument('--quit',action='store_true',help='Exit this user data directory\'s running client.')
+    parser.add_argument('--apply-update',action='store_true',help=argparse.SUPPRESS)
+    parser.add_argument('--current-exe',type=Path,help=argparse.SUPPRESS)
+    parser.add_argument('--current-pid',type=int,help=argparse.SUPPRESS)
     options=parser.parse_args()
+    if options.apply_update:
+        if not options.current_exe or not options.current_pid:
+            raise SystemExit('更新参数不完整。')
+        from workspace.client_update import apply_update_and_restart
+        apply_update_and_restart(options.current_exe,Path(sys.executable),options.current_pid)
+        return
     if options.data_dir:os.environ['LINGXI_DATA_DIR']=str(options.data_dir.resolve())
     from runtime_paths import ROOT,DATA_DIR,VERSION,prepare_runtime_data
     from workspace.file_security import tighten_private_path
@@ -224,6 +234,7 @@ def main():
         open_window=open_window,
         tray_visible=lambda:bool(icon and icon.visible),
     )
+    app.extensions['desktop_shutdown']=lambda:signal_quit(quit_event,window)
 
     instance={'pid':os.getpid(),'port':port,'token':token,'version':VERSION}
     write_control(instance)

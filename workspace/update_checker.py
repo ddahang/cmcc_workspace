@@ -1,4 +1,4 @@
-"""Cached GitHub Release checks; never replace running programs or user data."""
+"""Cached GitHub Release checks and opt-in Windows client self-updates."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -6,8 +6,10 @@ import json
 import logging
 import math
 import os
+from pathlib import Path
 import re
-from threading import Event, RLock, Thread
+import sys
+from threading import Event, RLock, Thread, Timer
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -17,9 +19,12 @@ from flask import jsonify
 from runtime_paths import FROZEN, VERSION
 from workspace.accounts.storage import LoginStorageError
 
-REPOSITORY = 'https://github.com/x-dr/cmcc_workspace'
+REPOSITORY_SLUG = os.environ.get('LINGXI_UPDATE_REPOSITORY', 'ddahang/cmcc_workspace').strip()
+if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', REPOSITORY_SLUG):
+    REPOSITORY_SLUG = 'ddahang/cmcc_workspace'
+REPOSITORY = 'https://github.com/' + REPOSITORY_SLUG
 RELEASES_URL = REPOSITORY + '/releases'
-API_URL = 'https://api.github.com/repos/x-dr/cmcc_workspace/releases/latest'
+API_URL = 'https://api.github.com/repos/' + REPOSITORY_SLUG + '/releases/latest'
 ANDROID_API_URL = API_URL.removesuffix('/latest') + '?per_page=30'
 ANDROID_ASSET = 'LingxiWorkspace-{version}-Android-arm64.apk'
 CHECK_INTERVAL = 6 * 3600
@@ -124,11 +129,13 @@ class UpdateChecker:
                 recommended = next((asset for asset in release['assets'] if asset['platform'] == self.platform), None)
                 if self.platform == 'source':
                     recommended = {'platform': 'source', 'name': '源代码 ZIP', 'url': release['source_url']}
+            can_auto_update = bool(self.platform == 'windows' and FROZEN and recommended and release.get('checksum_url'))
             return {'current_version': self.current_version, 'platform': self.platform, 'available': available,
                     'checking': self.checking, 'checked_at': self.data['checked_at'],
                     'next_check_at': self.data['next_check_at'], 'error': self.data['error'],
                     'retry_after': max(0, math.ceil(self.data['last_attempt_at'] + MANUAL_INTERVAL - self.now())),
-                    'release': release, 'recommended': recommended, 'releases_url': RELEASES_URL}
+                    'release': release, 'recommended': recommended, 'releases_url': RELEASES_URL,
+                    'can_auto_update': can_auto_update}
 
     def request_check(self, *, force=False):
         with self.lock:
@@ -170,9 +177,12 @@ class UpdateChecker:
                          ANDROID_ASSET.format(version=version): 'android'}
                 assets = [{'name': item['name'], 'platform': names[item['name']], 'url': root+quote(item['name'], safe=''),
                            'size': item.get('size', 0)} for item in raw_assets if item.get('name') in names]
+                checksum_name = next((item.get('name') for item in raw_assets if item.get('name') == 'SHA256SUMS.txt'), None)
+                checksum_url = root + quote(checksum_name, safe='') if checksum_name else None
                 release = {'version': version, 'tag': tag, 'title': str(payload.get('name') or tag)[:200],
                            'notes': str(payload.get('body') or '')[:20000], 'published_at': payload.get('published_at'),
                            'url': REPOSITORY+'/releases/tag/'+quote(tag, safe=''), 'assets': assets,
+                           'checksum_url': checksum_url,
                            'source_url': REPOSITORY+'/archive/refs/tags/'+quote(tag, safe='')+'.zip'}
             now = self.now()
             patch_data = {'release': release, 'etag': etag, 'checked_at': now,
@@ -237,5 +247,28 @@ def register_updates(app, storage):
     @app.post('/api/updates/check')
     def updates_check():
         return jsonify(checker.request_check(force=True))
+
+    @app.post('/api/updates/apply')
+    def updates_apply():
+        if checker.platform != 'windows' or not FROZEN:
+            return jsonify(error='自动更新仅支持 Windows 客户端。'), 400
+        status = checker.status()
+        release = status.get('release') or {}
+        asset = status.get('recommended')
+        if not status.get('available') or not asset or not release.get('checksum_url'):
+            return jsonify(error='当前没有可自动安装的 Windows 更新。'), 400
+        from runtime_paths import DATA_DIR
+        from workspace.client_update import UpdateError, launch_updater, prepare_update
+        try:
+            update_file = prepare_update(
+                asset['url'], release['checksum_url'], asset['name'], DATA_DIR.parent / 'updates',
+            )
+            launch_updater(Path(sys.executable), update_file, os.getpid())
+        except UpdateError as error:
+            return jsonify(error=str(error)), 502
+        shutdown = app.extensions.get('desktop_shutdown')
+        if shutdown:
+            Timer(1.0, shutdown).start()
+        return jsonify(ok=True, message='更新包已下载并校验，客户端即将重启。')
 
     return checker

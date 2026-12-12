@@ -1,7 +1,7 @@
 import { CloudDownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Flex, Space, Typography } from 'antd';
 import { useCallback, useState } from 'react';
-import { fetchUpdates } from '../../api/shell';
+import { fetchUpdates, applyUpdate } from '../../api/shell';
 import type { UpdateStatus } from '../../api/types';
 
 const { Paragraph, Text } = Typography;
@@ -40,6 +40,19 @@ export interface PlatformUpdatesTabProps {
 
 export function PlatformUpdatesTab({ updatesState }: PlatformUpdatesTabProps) {
   const { updates, updatesBusy, updatesError, refreshUpdates } = updatesState;
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState('');
+
+  const installUpdate = async () => {
+    setApplying(true);
+    setApplyError('');
+    try {
+      await applyUpdate();
+    } catch (error) {
+      setApplyError(error instanceof Error ? error.message : '自动更新失败。');
+      setApplying(false);
+    }
+  };
 
   return (
     <Flex vertical gap={12} style={{ maxWidth: 640 }}>
@@ -59,6 +72,7 @@ export function PlatformUpdatesTab({ updatesState }: PlatformUpdatesTabProps) {
       </Flex>
 
       {updatesError && <Alert type="error" showIcon title={updatesError} />}
+      {applyError && <Alert type="error" showIcon title={applyError} />}
       {updates?.error && <Alert type="error" showIcon title={updates.error} />}
       {updates && !updates.error && (
         <Alert
@@ -79,7 +93,17 @@ export function PlatformUpdatesTab({ updatesState }: PlatformUpdatesTabProps) {
       {updates?.available && updates.release && (
         <>
           <Space wrap>
-            {updates.recommended && (
+            {updates.recommended && updates.can_auto_update && (
+              <Button
+                type="primary"
+                icon={<CloudDownloadOutlined />}
+                loading={applying}
+                onClick={() => void installUpdate()}
+              >
+                下载并安装更新
+              </Button>
+            )}
+            {updates.recommended && !updates.can_auto_update && (
               <Button
                 type="primary"
                 icon={<CloudDownloadOutlined />}

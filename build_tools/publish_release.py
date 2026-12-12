@@ -14,22 +14,28 @@ from urllib.error import HTTPError
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from runtime_paths import VERSION
-OWNER='x-dr'
-NAME='cmcc_workspace'
+OWNER=os.environ.get('LINGXI_RELEASE_OWNER','ddahang')
+NAME=os.environ.get('LINGXI_RELEASE_NAME','cmcc_workspace')
 
 
 def main():
-    result=subprocess.run(['git','credential','fill'],input='protocol=https\nhost=github.com\n\n',capture_output=True,text=True,
-        env={**os.environ,'GIT_TERMINAL_PROMPT':'0','GCM_INTERACTIVE':'never'},check=True,timeout=30)
-    credential=dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
-    token=credential['password']
+    token=os.environ.get('GITHUB_TOKEN','')
+    if not token:
+        result=subprocess.run(['git','credential','fill'],input='protocol=https\nhost=github.com\n\n',capture_output=True,text=True,
+            env={**os.environ,'GIT_TERMINAL_PROMPT':'0','GCM_INTERACTIVE':'never'},check=True,timeout=30)
+        credential=dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
+        token=credential['password']
     headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'Lingxi-release-builder','X-GitHub-Api-Version':'2022-11-28'}
     def api(path,data=None,method=None):
         request=Request('https://api.github.com'+path,data=json.dumps(data).encode() if data is not None else None,
             headers={**headers,'Content-Type':'application/json'},method=method)
         with urlopen(request,timeout=60) as response:return json.load(response)
-    user=api('/user')
-    if user['login']!=OWNER:raise RuntimeError('The signed-in GitHub account does not match the requested owner.')
+    if os.environ.get('GITHUB_ACTIONS'):
+        if os.environ.get('GITHUB_REPOSITORY_OWNER') not in (None,OWNER):
+            raise RuntimeError('GitHub Actions repository owner does not match the requested owner.')
+    else:
+        user=api('/user')
+        if user['login']!=OWNER:raise RuntimeError('The signed-in GitHub account does not match the requested owner.')
     try:repo=api(f'/repos/{OWNER}/{NAME}')
     except HTTPError as error:
         if error.code!=404:raise
@@ -38,16 +44,20 @@ def main():
     if repo['private']:raise RuntimeError('Repository must be public for this release.')
     proxy=getproxies().get('https')
     git_env={**os.environ,**({'https_proxy':proxy,'http_proxy':proxy} if proxy else {})}
-    subprocess.run(['git','push','origin','HEAD:main'],cwd=ROOT,env=git_env,check=True)
-    subprocess.run(['git','push','origin','v'+VERSION],cwd=ROOT,env=git_env,check=True)
+    if not os.environ.get('GITHUB_ACTIONS'):
+        subprocess.run(['git','push','origin','HEAD:main'],cwd=ROOT,env=git_env,check=True)
+        subprocess.run(['git','push','origin','v'+VERSION],cwd=ROOT,env=git_env,check=True)
     notes=(ROOT/'RELEASE_NOTES.md').read_text('utf-8')
     try:release=api(f'/repos/{OWNER}/{NAME}/releases/tags/v{VERSION}')
     except HTTPError as error:
         if error.code!=404:raise
         release=api(f'/repos/{OWNER}/{NAME}/releases',{'tag_name':'v'+VERSION,'target_commitish':'main',
-            'name':'v'+VERSION+' · 本地工具台 Android 与 Windows','body':notes,'draft':True,'prerelease':False})
+            'name':'v'+VERSION+' · 本地工具台 Windows','body':notes,'draft':True,'prerelease':False})
     assets={asset['name']:asset for asset in api(f'/repos/{OWNER}/{NAME}/releases/{release["id"]}/assets')}
-    for path in [ROOT/'release'/f'LingxiWorkspace-{VERSION}-Windows-x64.exe',ROOT/'release'/f'LingxiWorkspace-{VERSION}-Windows-x64.zip',ROOT/'release'/f'LingxiWorkspace-{VERSION}-Android-arm64.apk',ROOT/'release/SHA256SUMS.txt']:
+    candidates=[ROOT/'release'/f'LingxiWorkspace-{VERSION}-Windows-x64.exe',ROOT/'release'/f'LingxiWorkspace-{VERSION}-Windows-x64.zip',ROOT/'release/SHA256SUMS.txt']
+    android=ROOT/'release'/f'LingxiWorkspace-{VERSION}-Android-arm64.apk'
+    if android.exists():candidates.append(android)
+    for path in candidates:
         with path.open('rb') as stream:digest='sha256:'+hashlib.file_digest(stream,'sha256').hexdigest()
         if path.name in assets:
             asset=assets[path.name]
@@ -75,7 +85,7 @@ def main():
         print('Uploaded '+path.name,flush=True)
     release=api(f'/repos/{OWNER}/{NAME}/releases/{release["id"]}',{'draft':False,'make_latest':'true'},method='PATCH')
     check=api(f'/repos/{OWNER}/{NAME}/releases/tags/v{VERSION}')
-    if check['draft'] or len(check['assets'])<4:raise RuntimeError('Published release verification failed')
+    if check['draft'] or len(check['assets'])<3:raise RuntimeError('Published release verification failed')
     print(json.dumps({'repository':repo['html_url'],'release':check['html_url'],
         'assets':[{'name':asset['name'],'bytes':asset['size'],'digest':asset.get('digest')} for asset in check['assets']]},ensure_ascii=False),flush=True)
 

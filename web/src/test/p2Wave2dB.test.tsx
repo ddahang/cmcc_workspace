@@ -73,7 +73,7 @@ function commonShellResponse(url: string, netAgeCounts: Record<string, number> =
       retry_after: 0,
       release: null,
       recommended: null,
-      releases_url: 'https://github.com/x-dr/cmcc_workspace/releases',
+      releases_url: 'https://github.com/ddahang/cmcc_workspace/releases',
     });
   }
   if (url === '/api/network') {
@@ -683,12 +683,12 @@ describe('P2 Wave 2D Part 2 regressions (R-M10 & R-L02 / U8)', () => {
             title: 'v2.2.0',
             notes: 'Notes',
             published_at: '2026-11-27T00:00:00Z',
-            url: 'https://github.com/x-dr/cmcc_workspace/releases',
+            url: 'https://github.com/ddahang/cmcc_workspace/releases',
             assets: [],
-            source_url: 'https://github.com/x-dr/cmcc_workspace/releases',
+            source_url: 'https://github.com/ddahang/cmcc_workspace/releases',
           },
           recommended: null,
-          releases_url: 'https://github.com/x-dr/cmcc_workspace/releases',
+          releases_url: 'https://github.com/ddahang/cmcc_workspace/releases',
         });
       }
       const shell = commonShellResponse(url);

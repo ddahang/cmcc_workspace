@@ -1,6 +1,6 @@
 services:
   lingxi:
-    image: ${LINGXI_IMAGE:-ghcr.io/x-dr/cmcc_workspace:latest}
+    image: ${LINGXI_IMAGE:-ghcr.io/ddahang/cmcc_workspace:latest}
     pull_policy: always
     restart: unless-stopped
     init: true

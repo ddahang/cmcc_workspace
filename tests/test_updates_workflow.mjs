@@ -18,15 +18,15 @@ const find=(node,predicate)=>predicate(node)?node:node.children.map(child=>find(
 const cls=(node,name)=>find(node,item=>item.className?.split(' ').includes(name));
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function status(available=true){
-  const asset={platform:'windows',name:'Windows.exe',url:'https://github.com/x-dr/cmcc_workspace/releases/download/v1.4.0/Windows.exe'};
-  return {current_version:'1.3.0',platform:'windows',available,checking:false,checked_at:1000,retry_after:0,error:'',
-    release:{version:available?'1.4.0':'1.3.0',notes:'<script>unsafe()</script>\n更新说明',assets:[asset],url:'https://github.com/x-dr/cmcc_workspace/releases/tag/v1.4.0'},
-    recommended:asset,releases_url:'https://github.com/x-dr/cmcc_workspace/releases'};
+  const asset={platform:'windows',name:'Windows.exe',url:'https://github.com/ddahang/cmcc_workspace/releases/download/v1.4.0/Windows.exe'};
+  return {current_version:'1.3.0',platform:'windows',available,checking:false,checked_at:1000,retry_after:0,error:'',can_auto_update:false,
+    release:{version:available?'1.4.0':'1.3.0',notes:'<script>unsafe()</script>\n更新说明',assets:[asset],checksum_url:'https://github.com/ddahang/cmcc_workspace/releases/download/v1.4.0/SHA256SUMS.txt',url:'https://github.com/ddahang/cmcc_workspace/releases/tag/v1.4.0'},
+    recommended:asset,releases_url:'https://github.com/ddahang/cmcc_workspace/releases'};
 }
 async function fixture(initial=status(),store=new Map()){
   const body=new Element('body'),head=new Element('head'),top=new Element(),panel=new Element();
   const calls=[],replies=[initial],timers=[];
-  const fetch=async(url,options)=>{calls.push({url,options});return{ok:true,json:async()=>replies.shift()};};
+  const fetch=async(url,options)=>{calls.push({url,options});if(url==='/api/updates/apply')return{ok:true,json:async()=>({ok:true,message:'ok'})};return{ok:true,json:async()=>replies.shift()};};
   vm.runInNewContext(fs.readFileSync(new URL('../static/updates.js',import.meta.url),'utf8'),{
     document:{body,head,hidden:false,createElement:tag=>new Element(tag),querySelector:()=>top,getElementById:()=>panel},
     localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)},
@@ -43,12 +43,20 @@ test('new release adds a visible notice, current version badge and correct downl
   assert.equal(ui.notice.hidden,false);
   assert.match(ui.notice.children[1].textContent,/1.4.0/);
   const download=cls(ui.dialog,'update-primary');
-  assert.match(download.href,/github\.com\/x-dr\/cmcc_workspace\/releases\/download/);
+  assert.match(download.href,/github\.com\/ddahang\/cmcc_workspace\/releases\/download/);
   assert.match(download.textContent,/下载更新/);
   assert.match(cls(ui.dialog,'update-guide').textContent,/先从托盘退出/);
   assert.equal(cls(ui.dialog,'update-notes').textContent,'<script>unsafe()</script>\n更新说明');
   assert.equal(cls(ui.dialog,'update-notes').innerHTML,undefined);
   assert.equal(ui.calls.length,1);assert.equal(ui.calls[0].url,'/api/updates');
+});
+
+test('windows auto update posts to the apply endpoint',async()=>{
+  const ui=await fixture({...status(),can_auto_update:true});
+  cls(ui.dialog,'update-primary').click();await flush();
+  assert.equal(ui.calls.at(-1).url,'/api/updates/apply');
+  assert.equal(ui.calls.at(-1).options.method,'POST');
+  assert.match(cls(ui.dialog,'update-primary').textContent,/更新完成/);
 });
 
 test('no update does not show a prompt or update download action',async()=>{
